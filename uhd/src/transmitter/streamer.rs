@@ -79,7 +79,15 @@ impl<I> TransmitStreamer<'_, I> {
         buffers: &mut [&[I]],
         timeout: f64,
     ) -> Result<TransmitMetadata, Error> {
-        let mut metadata = TransmitMetadata::default();
+        self.transmit_with_metadata(buffers, TransmitMetadata::default(), timeout)
+    }
+
+    pub fn transmit_with_metadata(
+        &mut self,
+        buffers: &mut [&[I]],
+        mut metadata: TransmitMetadata,
+        timeout: f64,
+    ) -> Result<TransmitMetadata, Error> {
         let mut samples_transmitted = 0usize;
 
         // Initialize buffer_pointers
@@ -113,6 +121,27 @@ impl<I> TransmitStreamer<'_, I> {
         })?;
         metadata.set_samples(samples_transmitted);
 
+        Ok(metadata)
+    }
+
+    pub fn send_end_of_burst(&mut self, timeout: f64) -> Result<TransmitMetadata, Error> {
+        let mut metadata = TransmitMetadata::with_burst_flags(false, true);
+        let mut samples_transmitted = 0usize;
+        if self.buffer_pointers.is_empty() {
+            self.buffer_pointers
+                .resize(self.num_channels(), ptr::null_mut());
+        }
+        check_status(unsafe {
+            uhd_sys::uhd_tx_streamer_send(
+                self.handle,
+                self.buffer_pointers.as_mut_ptr(),
+                0,
+                metadata.handle_mut(),
+                timeout,
+                &mut samples_transmitted as *mut usize as *mut _,
+            )
+        })?;
+        metadata.set_samples(samples_transmitted);
         Ok(metadata)
     }
 

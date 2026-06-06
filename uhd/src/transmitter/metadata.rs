@@ -17,6 +17,22 @@ impl TransmitMetadata {
         Default::default()
     }
 
+    pub fn with_burst_flags(start_of_burst: bool, end_of_burst: bool) -> Self {
+        let mut handle: uhd_sys::uhd_tx_metadata_handle = ptr::null_mut();
+        check_status(unsafe {
+            uhd_sys::uhd_tx_metadata_make(
+                &mut handle,
+                false,
+                0,
+                0.0,
+                start_of_burst,
+                end_of_burst,
+            )
+        })
+        .unwrap();
+        TransmitMetadata { handle, samples: 0 }
+    }
+
     /// Returns the timestamp of (the first?) of the transmitted samples, according to the USRP's
     /// internal clock
     pub fn time_spec(&self) -> Option<TimeSpec> {
